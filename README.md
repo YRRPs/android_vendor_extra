@@ -30,33 +30,37 @@ grep -E 'ro.yrrp.build.type|lineage.updater.uri' out/target/product/salami/syste
 `tests/test-product-mk.sh` evaluates `product.mk` with GNU Make outside the
 Android tree and checks both types plus the unknown-type error.
 
-## Salami indoor auto-brightness
+## Indoor auto-brightness (salami and xueying)
 
-`overlay/YrrpSalamiAutoBrightness` is a static runtime resource overlay on
-`android` (priority 360). It wins over the salami device overlay
-`android.overlay.oplus.target` (priority 350). `product.mk` installs it only
-when `TARGET_PRODUCT` is `lineage_salami`.
+`overlay/YrrpSalamiAutoBrightness` and `overlay/YrrpXueyingAutoBrightness` are
+static runtime resource overlays on `android` (priority 360). Each wins over
+its device overlay `android.overlay.oplus.target` (priority 350). `product.mk`
+installs the overlay only when `TARGET_PRODUCT` is `lineage_salami` or
+`lineage_xueying`.
 
-The overlay keeps the upstream nits targets and stretches the lux break points
+Each overlay keeps the upstream nits targets and stretches the lux break points
 by a divisor `D`. Indoors (1000 lux and below) the curve sees `lux / D`.
 Between 1000 and 10000 lux the divisor tapers logarithmically to 1, and from
-10000 lux upward the curve matches upstream.
+10000 lux upward the curve matches upstream. Both devices ship the same
+upstream curve, and `tests/test_autobrightness_overlay.py` fails if they
+diverge, so the divisor tuned on salami applies to xueying.
 
-`tools/autobrightness/gen_overlay.py` writes the overlay from a pinned copy of
-the upstream curve, `tools/autobrightness/upstream-salami-config.xml`. To
+`tools/autobrightness/gen_overlay.py` writes each overlay from a pinned copy of
+the upstream curve, `tools/autobrightness/upstream-<device>-config.xml`. To
 retune, regenerate with a new `--divisor`; the overlay header records `D`,
 and the tests check the overlay against that value. `D` must be at least 1
 and below 10, or the lux points stop increasing and the generator refuses.
 
 ```bash
-tools/autobrightness/gen_overlay.py --divisor 5
+tools/autobrightness/gen_overlay.py --device salami --divisor 5
+tools/autobrightness/gen_overlay.py --device xueying --divisor 5
 python3 -m unittest discover -s tests
 ```
 
-If the upstream curve changes, refresh the snapshot and `UPSTREAM_SOURCE` in
-the generator, then regenerate.
+If an upstream curve changes, refresh the snapshot and the device's `source`
+entry in `DEVICES` in the generator, then regenerate.
 
-Verify on salami:
+Verify on the device:
 
 ```bash
 adb shell cmd overlay list android

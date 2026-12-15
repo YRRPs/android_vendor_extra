@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Yim's Riced ROM Project
 # SPDX-License-Identifier: Apache-2.0
 #
-"""Checks the salami indoor auto-brightness overlay against upstream."""
+"""Checks the salami and xueying indoor auto-brightness overlays."""
 
 import itertools
 import math
@@ -60,11 +60,14 @@ class UpstreamCurveTest(unittest.TestCase):
         self.assertEqual(len(curve.levels) + 1, len(curve.nits))
 
 
-class CommittedOverlayTest(unittest.TestCase):
+class CommittedOverlayTests:
+    DEVICE = None
+
     @classmethod
     def setUpClass(cls):
-        cls.upstream = gen_overlay.read_curve(gen_overlay.UPSTREAM_SNAPSHOT)
-        cls.overlay = gen_overlay.read_curve(gen_overlay.OVERLAY_CONFIG)
+        cls.device = gen_overlay.DEVICES[cls.DEVICE]
+        cls.upstream = gen_overlay.read_curve(cls.device.snapshot)
+        cls.overlay = gen_overlay.read_curve(cls.device.config)
 
     def test_has_one_fewer_lux_point_than_nits(self):
         self.assertEqual(len(self.overlay.levels) + 1, len(self.overlay.nits))
@@ -86,15 +89,34 @@ class CommittedOverlayTest(unittest.TestCase):
         self.assertEqual(self.overlay.nits, self.upstream.nits)
 
     def test_committed_file_matches_generator(self):
-        actual = gen_overlay.OVERLAY_CONFIG.read_text(encoding="utf-8")
+        actual = self.device.config.read_text(encoding="utf-8")
         divisor = gen_overlay.read_divisor(actual)
-        expected = gen_overlay.render(self.upstream, divisor)
+        expected = gen_overlay.render(self.upstream, divisor,
+                                      self.device.source)
         self.assertEqual(actual, expected,
                          "rerun tools/autobrightness/gen_overlay.py")
 
 
-class PackagingTest(unittest.TestCase):
-    MODULE = "YrrpSalamiAutoBrightness"
+class SalamiCommittedOverlayTest(CommittedOverlayTests, unittest.TestCase):
+    DEVICE = "salami"
+
+
+class XueyingCommittedOverlayTest(CommittedOverlayTests, unittest.TestCase):
+    DEVICE = "xueying"
+
+
+class CurvesMatchTest(unittest.TestCase):
+    def test_xueying_curve_equals_salami_curve(self):
+        # The xueying overlay reuses the divisor tuned on salami; revisit
+        # that tuning if the two upstream curves ever diverge.
+        self.assertEqual(
+            gen_overlay.read_curve(gen_overlay.DEVICES["xueying"].snapshot),
+            gen_overlay.read_curve(gen_overlay.DEVICES["salami"].snapshot))
+
+
+class PackagingTests:
+    MODULE = None
+    LUNCH_TARGET = None
     UPSTREAM_PRIORITY = 350  # android.overlay.oplus.target
     ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 
@@ -113,16 +135,26 @@ class PackagingTest(unittest.TestCase):
         self.assertIn(f'name: "{self.MODULE}"', blueprint)
         self.assertIn("device_specific: true", blueprint)
 
-    def test_product_installs_module_only_for_salami(self):
+    def test_product_installs_module_only_for_its_device(self):
         product = (ROOT / "product.mk").read_text(encoding="utf-8")
         gate = re.search(
-            r"^ifeq \(\$\(TARGET_PRODUCT\),lineage_salami\)\n(.*?)^endif$",
+            rf"^ifeq \(\$\(TARGET_PRODUCT\),{self.LUNCH_TARGET}\)\n(.*?)^endif$",
             product, re.MULTILINE | re.DOTALL)
-        self.assertIsNotNone(gate, "missing lineage_salami gate")
+        self.assertIsNotNone(gate, f"missing {self.LUNCH_TARGET} gate")
         self.assertRegex(gate.group(1),
                          rf"PRODUCT_PACKAGES \+=\s*\\?\s*{self.MODULE}\b")
         outside = product[:gate.start()] + product[gate.end():]
         self.assertNotIn(self.MODULE, outside)
+
+
+class SalamiPackagingTest(PackagingTests, unittest.TestCase):
+    MODULE = "YrrpSalamiAutoBrightness"
+    LUNCH_TARGET = "lineage_salami"
+
+
+class XueyingPackagingTest(PackagingTests, unittest.TestCase):
+    MODULE = "YrrpXueyingAutoBrightness"
+    LUNCH_TARGET = "lineage_xueying"
 
 
 if __name__ == "__main__":

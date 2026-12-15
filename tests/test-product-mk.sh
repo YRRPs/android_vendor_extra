@@ -50,10 +50,15 @@ expect_rejected() {
 xueying=$(run TARGET_PRODUCT=lineage_xueying)
 grep -Eq '^packages=(.* )?YrrpXueyingUnfold( |$)' <<<"${xueying}"
 grep -Eq '^productprops=(.* )?persist.fold_lock_setting_enabled=true( |$)' <<<"${xueying}"
+grep -Eq '^packages=(.* )?YrrpXueyingAutoBrightness( |$)' <<<"${xueying}"
 if grep -q 'YrrpSalamiAutoBrightness' <<<"${xueying}"; then
     echo 'salami overlay must not install on xueying' >&2; exit 1
 fi
 salami=$(run TARGET_PRODUCT=lineage_salami)
+grep -Eq '^packages=(.* )?YrrpSalamiAutoBrightness( |$)' <<<"${salami}"
+if grep -q 'YrrpXueyingAutoBrightness' <<<"${salami}${vanilla}"; then
+    echo 'xueying auto-brightness overlay must only install on xueying' >&2; exit 1
+fi
 if grep -q 'YrrpXueyingUnfold' <<<"${salami}"; then
     echo 'xueying unfold overlay must not install on salami' >&2; exit 1
 fi

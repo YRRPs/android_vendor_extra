@@ -26,14 +26,18 @@ endif
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.yrrp.build.type=$(YRRP_BUILD_TYPE)
 
-# Dim indoor auto-brightness on salami without changing daylight. The curve
-# is salami-specific, and this file applies to every device. Product
+# Dim indoor auto-brightness on salami and xueying without changing daylight.
+# Each curve is device-specific, and this file applies to every device. Product
 # makefiles are evaluated in isolation, so PRODUCT_DEVICE is not visible
-# here; gate on the lunch target instead. A second salami product name
-# would need adding to this check.
+# here; gate on the lunch target instead. A second product name for either
+# device would need adding to these checks.
 ifeq ($(TARGET_PRODUCT),lineage_salami)
 PRODUCT_PACKAGES += \
     YrrpSalamiAutoBrightness
+endif
+ifeq ($(TARGET_PRODUCT),lineage_xueying)
+PRODUCT_PACKAGES += \
+    YrrpXueyingAutoBrightness
 endif
 
 # Matrix boot animation (frameworks/base cmds/bootanimation). init restarts the
